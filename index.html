@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Karunya Virtual Quiz Tour</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Roboto', sans-serif;
+  background: #1a1a1a;
+}
+
+#pano { height: 100%; width: 100%; }
+
+#pano {
+  height: 100%;
+  width: 100%;
+  filter: invert(1);
+}
+
+#splash-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 30;
+}
+
+#splash-screen h1 {
+  font-size: 36px;
+  margin-bottom: 20px;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+#splash-screen p {
+  font-size: 18px;
+  margin-bottom: 30px;
+  text-align: center;
+  max-width: 600px;
+  line-height: 1.5;
+}
+
+#splash-screen button {
+  padding: 15px 30px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.3s;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+}
+
+#splash-screen button:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+#hud {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  padding: 15px 20px;
+  border-radius: 16px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+  z-index: 10;
+}
+
+#hud span { font-weight: bold; }
+
+#quiz {
+  display: none;
+  position: absolute;
+  right: 20px;
+  top: 80px;
+  width: 320px;
+  padding: 25px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.5); 
+  
+  /* Darker background */
+  
+  backdrop-filter: blur(12px);
+  color: #fff;
+  z-index: 15;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  animation: fadeIn 0.5s ease-out;
+}
+
+#quiz h3 {
+  margin-top: 0;
+  font-size: 20px;
+  margin-bottom: 15px;
+  text-shadow: 0 2px 5px rgba(0,0,0,0.6);
+}
+#quiz button {
+  margin: 5px 0;
+  width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  background: linear-gradient(135deg, rgba(255,255,255,0.25), rgba(255,255,255,0.05));
+  color: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  transition: 0.3s;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+}
+#quiz button:hover {
+  background: linear-gradient(135deg, rgba(255,255,255,0.35), rgba(255,255,255,0.1));
+  transform: translateY(-2px);
+}
+
+#confetti-canvas {
+  position: absolute;
+  top:0; left:0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 20;
+}
+
+#message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  padding: 20px 40px;
+  border-radius: 15px;
+  z-index: 25;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+  font-size: 20px;
+  font-weight: bold;
+  display: none;
+  text-align: center;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  🎯 Karunya Quiz Tour<br>
+  ⏱️ Time: <span id="timer">00:00</span><br>
+  🏆 Score: <span id="scoreBoard">0</span>
+</div>
+
+<div id="quiz">
+  <h3 id="questionText"></h3>
+  <div id="options"></div>
+</div>
+
+<div id="message"></div>
+
+<canvas id="confetti-canvas"></canvas>
+<div id="pano"></div>
+
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCeU5VOu_CLxr6ApIyiKtJVY6f5cClQdsg&callback=initMap" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<div id="splash-screen">
+  <h1>Welcome to Karunya Virtual Quiz Tour</h1>
+  <p>Explore the campus and answer the quiz questions!</p>
+  <button onclick="startGame()">Start Game</button>
+</div>
+
+<script>
+let panorama;
+let streetViewService;
+let score = 0;
+let currentQuestionIndex = 0;
+let seconds = 0;
+let timerInterval;
+
+const questions = [
+  {
+    location: { lat: 10.9336373, lng: 76.7433338 },
+    question: "Which department is this?",
+    options: ["CSE", "MECH", "CIVIL"],
+    answer: "CSE",
+    answered: false
+  },
+  {
+    location: { lat: 10.9341765, lng: 76.7445234 },
+    question: "What is this auditorium called?",
+    options: ["DGS", "Elshaddai", "Emmanuel"],
+    answer: "Emmanuel",
+    answered: false
+  },
+  {
+    location: { lat: 10.9369032, lng: 76.7415609 },
+    question: "Which department is this?",
+    options: ["AIML", "DSCS", "BIO TECH"],
+    answer: "AIML",
+    answered: false
+  }
+];
+
+// Check if user is within radius of target location
+function isWithinRadius(pos, target, radiusMeters) {
+  const R = 6371000;
+  const dLat = (target.lat - pos.lat()) * Math.PI/180;
+  const dLng = (target.lng - pos.lng()) * Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(pos.lat()*Math.PI/180) * Math.cos(target.lat*Math.PI/180) * Math.sin(dLng/2)**2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  const d = R * c;
+  return d <= radiusMeters;
+}
+
+function startGame() {
+  document.getElementById('splash-screen').style.display = 'none'; // Hide splash screen
+  document.getElementById('hud').style.display = 'block'; // Show HUD
+  startTimer(); // Start the timer
+}
+
+function initMap() {
+  const startPos = { lat: 10.9336373, lng: 76.7433338 };
+
+  panorama = new google.maps.StreetViewPanorama(
+    document.getElementById('pano'), {
+      position: startPos,
+      pov: {heading: 0, pitch: 0},
+      zoom: 1,
+      visible: true
+    }
+  );
+
+  streetViewService = new google.maps.StreetViewService();
+
+  // WASD + Arrow keys
+  document.addEventListener('keydown', e => {
+    const pov = panorama.getPov();
+    switch(e.code){
+      case 'KeyA': pov.heading -= 10; break;
+      case 'KeyD': pov.heading += 10; break;
+      case 'KeyW': pov.pitch = Math.max(pov.pitch - 5, -90); break;
+      case 'KeyS': pov.pitch = Math.min(pov.pitch + 5, 90); break;
+      case 'ArrowUp': moveForward(); return;
+    }
+    panorama.setPov(pov);
+    checkQuestion();
+  });
+
+  panorama.addListener('pano_changed', checkQuestion);
+
+  startTimer();
+}
+
+function moveForward(){
+  const pos = panorama.getPosition();
+  streetViewService.getPanorama({location: pos, radius:50}, (data,status)=>{
+    if(status==='OK' && data.links.length>0){
+      panorama.setPano(data.links[0].pano);
+      panorama.setPov({heading: data.links[0].heading, pitch:0});
+    }
+  });
+}
+
+function checkQuestion(){
+  if(currentQuestionIndex >= questions.length) return;
+  const pos = panorama.getPosition();
+  const q = questions[currentQuestionIndex];
+  if(!q.answered && isWithinRadius(pos, q.location, 30)){ // 30 meters radius
+    showQuiz(q);
+  }
+}
+
+function showMessage(text) {
+  const messageDiv = document.getElementById('message');
+  messageDiv.textContent = text;
+  messageDiv.style.display = 'block';
+  setTimeout(() => {
+    messageDiv.style.display = 'none';
+  }, 3000); // Message disappears after 3 seconds
+}
+
+function showQuiz(q) {
+  const quizDiv = document.getElementById('quiz');
+  quizDiv.style.display = 'block';
+  document.getElementById('questionText').textContent = q.question;
+  const optionsDiv = document.getElementById('options');
+  optionsDiv.innerHTML = '';
+  q.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.onclick = () => answerQuiz(opt);
+    optionsDiv.appendChild(btn);
+  });
+
+  // Auto close after 30 seconds
+  setTimeout(() => {
+    if (!q.answered) {
+      q.answered = true;
+      quizDiv.style.display = 'none';
+      showMessage("⏱️ Time's up! Correct answer: " + q.answer);
+      currentQuestionIndex++;
+      if (currentQuestionIndex === questions.length) {
+        showMessage('🏆 Quiz Finished! Total Score: ' + score);
+      }
+    }
+  }, 30000);
+}
+
+function answerQuiz(answer) {
+  const q = questions[currentQuestionIndex];
+  if (q.answered) return;
+  q.answered = true;
+  document.getElementById('quiz').style.display = 'none';
+  if (answer === q.answer) {
+    score += 10;
+    document.getElementById('scoreBoard').textContent = score;
+    confetti({
+      particleCount: 120,
+      spread: 100,
+      origin: { y: 0.6 }
+    });
+    showMessage('🎉 Correct! +10 points');
+  } else {
+    showMessage('❌ Wrong! Correct answer: ' + q.answer);
+  }
+  currentQuestionIndex++;
+  if (currentQuestionIndex === questions.length) {
+    showMessage('🏆 Quiz Finished! Total Score: ' + score);
+  }
+}
+
+function startTimer(){
+  timerInterval = setInterval(()=>{
+    seconds++;
+    const mins = String(Math.floor(seconds/60)).padStart(2,'0');
+    const secs = String(seconds%60).padStart(2,'0');
+    document.getElementById('timer').textContent = `${mins}:${secs}`;
+  },1000);
+}
+
+
+</script>
+</body>
+</html>
